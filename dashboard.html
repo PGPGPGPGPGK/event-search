@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>SavvySpeak — Event Prospecting Dashboard</title>
+<style>
+  /* ── Reset & Base ──────────────────────────────────────────────────────── */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --black:  #191919;
+    --black2: #222222;
+    --black3: #2c2c2c;
+    --gold:   #C9A84C;
+    --gold2:  #dfc070;
+    --white:  #f0f0f0;
+    --muted:  #888;
+    --green:  #4caf72;
+    --red:    #e05c5c;
+    --radius: 10px;
+  }
+  body { background: var(--black); color: var(--white); font-family: 'Segoe UI', system-ui, sans-serif; min-height: 100vh; }
+
+  /* ── Header ────────────────────────────────────────────────────────────── */
+  header {
+    background: var(--black2);
+    border-bottom: 2px solid var(--gold);
+    padding: 18px 32px;
+    display: flex; align-items: center; justify-content: space-between;
+    flex-wrap: wrap; gap: 12px;
+    position: sticky; top: 0; z-index: 100;
+  }
+  .header-left { display: flex; align-items: center; gap: 16px; }
+  .logo { font-size: 22px; font-weight: 700; color: var(--gold); letter-spacing: 0.5px; }
+  .subtitle { color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .refresh-btn {
+    background: var(--gold); color: var(--black); border: none;
+    padding: 9px 20px; border-radius: 6px; font-weight: 700; font-size: 14px;
+    cursor: pointer; transition: background 0.2s;
+  }
+  .refresh-btn:hover { background: var(--gold2); }
+  .refresh-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  /* ── Stats bar ─────────────────────────────────────────────────────────── */
+  .stats-bar {
+    background: var(--black3); padding: 10px 32px;
+    display: flex; gap: 24px; font-size: 13px; color: var(--muted);
+    border-bottom: 1px solid #333;
+  }
+  .stat-item strong { color: var(--gold); }
+
+  /* ── Filters ───────────────────────────────────────────────────────────── */
+  .filter-bar {
+    padding: 16px 32px;
+    display: flex; gap: 12px; flex-wrap: wrap; align-items: center;
+    border-bottom: 1px solid #2a2a2a;
+  }
+  .filter-pills { display: flex; gap: 8px; flex-wrap: wrap; }
+  .pill {
+    background: var(--black3); color: var(--muted); border: 1px solid #333;
+    padding: 6px 14px; border-radius: 20px; cursor: pointer; font-size: 13px;
+    transition: all 0.15s;
+  }
+  .pill.active, .pill:hover { background: var(--gold); color: var(--black); border-color: var(--gold); font-weight: 600; }
+  .search-input {
+    background: var(--black3); border: 1px solid #444; color: var(--white);
+    padding: 7px 14px; border-radius: 6px; font-size: 14px; width: 260px;
+    outline: none; margin-left: auto;
+  }
+  .search-input:focus { border-color: var(--gold); }
+  .search-input::placeholder { color: var(--muted); }
+
+  /* ── Grid ──────────────────────────────────────────────────────────────── */
+  .grid {
+    padding: 24px 32px;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+    gap: 20px;
+  }
+
+  /* ── Event Card ────────────────────────────────────────────────────────── */
+  .card {
+    background: var(--black2); border: 1px solid #333;
+    border-radius: var(--radius); padding: 20px;
+    display: flex; flex-direction: column; gap: 12px;
+    transition: border-color 0.2s, transform 0.15s;
+  }
+  .card:hover { border-color: var(--gold); transform: translateY(-2px); }
+  .card.decided-yes { border-left: 4px solid var(--green); }
+  .card.decided-no  { border-left: 4px solid var(--red); opacity: 0.65; }
+
+  .card-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+  .card-title { font-size: 15px; font-weight: 600; color: var(--white); line-height: 1.4; flex: 1; }
+  .fee-badge {
+    font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 4px;
+    white-space: nowrap; flex-shrink: 0;
+  }
+  .fee-free     { background: #1a3a26; color: var(--green); }
+  .fee-paid     { background: #3a1a1a; color: var(--red); }
+  .fee-unknown  { background: #2a2a2a; color: var(--muted); }
+  .fee-conditions { background: #2a2020; color: #e0a060; }
+
+  .meta { display: flex; flex-wrap: wrap; gap: 8px; }
+  .meta-chip {
+    font-size: 12px; color: var(--muted); background: var(--black3);
+    padding: 3px 8px; border-radius: 4px; display: flex; align-items: center; gap: 4px;
+  }
+  .meta-chip span { font-size: 12px; }
+
+  .section-label { font-size: 11px; color: var(--gold); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+  .companies-text { font-size: 12px; color: #aaa; line-height: 1.5; }
+  .talking-points { font-size: 12px; color: #ccc; line-height: 1.6; white-space: pre-wrap; }
+
+  .card-actions { display: flex; gap: 8px; margin-top: 4px; }
+  .btn {
+    flex: 1; padding: 8px; border-radius: 6px; border: none;
+    font-size: 13px; font-weight: 600; cursor: pointer; transition: opacity 0.15s;
+  }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn-yes { background: var(--green); color: #fff; }
+  .btn-no  { background: var(--red);   color: #fff; }
+  .btn-yes:hover:not(:disabled) { opacity: 0.85; }
+  .btn-no:hover:not(:disabled)  { opacity: 0.85; }
+  .btn-cal, .btn-link { background: var(--black3); color: var(--muted); border: 1px solid #444; flex: 0 0 auto; padding: 8px 12px; text-decoration: none; display: flex; align-items: center; }
+  .btn-link:hover { border-color: var(--gold); color: var(--gold); }
+
+  /* ── States ────────────────────────────────────────────────────────────── */
+  .loading-state, .empty-state, .error-state {
+    grid-column: 1/-1; text-align: center; padding: 60px 20px; color: var(--muted);
+  }
+  .loading-state { font-size: 16px; }
+  .spinner {
+    width: 36px; height: 36px; border: 3px solid #333; border-top-color: var(--gold);
+    border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto 16px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ── Responsive ────────────────────────────────────────────────────────── */
+  @media (max-width: 640px) {
+    header, .filter-bar, .grid, .stats-bar { padding-left: 16px; padding-right: 16px; }
+    .search-input { width: 100%; margin-left: 0; }
+    .grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-left">
+    <div>
+      <div class="logo">SavvySpeak</div>
+      <div class="subtitle">Event Prospecting Dashboard</div>
+    </div>
+  </div>
+  <button class="refresh-btn" id="refreshBtn" onclick="loadSheet()">🔄 Refresh</button>
+</header>
+
+<div class="stats-bar" id="statsBar">
+  <span>Loading...</span>
+</div>
+
+<div class="filter-bar">
+  <div class="filter-pills">
+    <div class="pill active" data-filter="all">All</div>
+    <div class="pill" data-filter="Free">Free</div>
+    <div class="pill" data-filter="Paid">Paid</div>
+    <div class="pill" data-filter="Unknown">Unknown</div>
+  </div>
+  <input type="text" class="search-input" id="searchInput" placeholder="Search events, locations, companies…" oninput="renderCards()" />
+</div>
+
+<div class="grid" id="grid">
+  <div class="loading-state">
+    <div class="spinner"></div>
+    Loading events from Sheet…
+  </div>
+</div>
+
+<script src="dashboard.config.js"></script>
+<script>
+// ── Config ───────────────────────────────────────────────────────────────────
+// Values come from dashboard.config.js (copy dashboard.config.example.js and
+// fill in your own Sheet ID and API key — never commit that file).
+const SHEET_ID  = window.SHEET_ID || '';
+const SHEET_TAB = window.SHEET_TAB || 'Events';
+const API_KEY   = window.SHEETS_API_KEY || '';
+
+// ── State ────────────────────────────────────────────────────────────────────
+let allEvents   = [];
+let activeFilter = 'all';
+
+// ── Column indices (must match Sheet order) ───────────────────────────────────
+const COL = { name:0, location:1, date:2, time:3, type:4, feeStatus:5,
+              feeDetails:6, companies:7, talking:8, decision:9, url:10 };
+
+// ── Load Sheet ────────────────────────────────────────────────────────────────
+async function loadSheet() {
+  const btn = document.getElementById('refreshBtn');
+  btn.disabled = true; btn.textContent = '⏳ Loading…';
+  document.getElementById('grid').innerHTML = '<div class="loading-state"><div class="spinner"></div>Fetching from Google Sheets…</div>';
+
+  try {
+    const range = encodeURIComponent(`${SHEET_TAB}!A:K`);
+    const res = await fetch(
+      `https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}/values/${range}?key=${API_KEY}`
+    );
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error?.message || `HTTP ${res.status}`);
+    }
+    const data = await res.json();
+    const rows = data.values || [];
+    // Skip header row
+    const dataRows = rows[0]?.[0] === 'Event Name' ? rows.slice(1) : rows;
+    allEvents = dataRows
+      .filter(r => r[COL.name]?.trim())
+      .map((r, i) => ({
+        rowIndex: i + 2, // 1-indexed + header
+        name:      r[COL.name]      || '',
+        location:  r[COL.location]  || '',
+        date:      r[COL.date]      || '',
+        time:      r[COL.time]      || '',
+        type:      r[COL.type]      || '',
+        feeStatus: r[COL.feeStatus] || 'Unknown',
+        feeDetails:r[COL.feeDetails]|| '',
+        companies: r[COL.companies] || '',
+        talking:   r[COL.talking]   || '',
+        decision:  r[COL.decision]  || '',
+        url:       r[COL.url]       || '',
+      }));
+    renderStats();
+    renderCards();
+  } catch (e) {
+    document.getElementById('grid').innerHTML =
+      `<div class="error-state">❌ Failed to load: ${e.message}<br><small>Check API key and Sheet permissions.</small></div>`;
+  } finally {
+    btn.disabled = false; btn.textContent = '🔄 Refresh';
+  }
+}
+
+// ── Render stats bar ──────────────────────────────────────────────────────────
+function renderStats() {
+  const total  = allEvents.length;
+  const free   = allEvents.filter(e => e.feeStatus === 'Free').length;
+  const yes    = allEvents.filter(e => e.decision.toLowerCase() === 'yes').length;
+  const pending= allEvents.filter(e => !e.decision).length;
+  document.getElementById('statsBar').innerHTML =
+    `<span>Total: <strong>${total}</strong></span>
+     <span>Free: <strong>${free}</strong></span>
+     <span>Attending: <strong>${yes}</strong></span>
+     <span>Pending decision: <strong>${pending}</strong></span>`;
+}
+
+// ── Render cards ──────────────────────────────────────────────────────────────
+function renderCards() {
+  const search = document.getElementById('searchInput').value.toLowerCase();
+  const filtered = allEvents.filter(e => {
+    const matchFee = activeFilter === 'all' || e.feeStatus === activeFilter;
+    const matchSearch = !search || [e.name, e.location, e.type, e.companies, e.talking]
+      .join(' ').toLowerCase().includes(search);
+    return matchFee && matchSearch;
+  });
+
+  const grid = document.getElementById('grid');
+  if (filtered.length === 0) {
+    grid.innerHTML = '<div class="empty-state">No events match your filters.</div>';
+    return;
+  }
+
+  grid.innerHTML = filtered.map(e => cardHTML(e)).join('');
+}
+
+// ── Card HTML ─────────────────────────────────────────────────────────────────
+function cardHTML(e) {
+  const feeCls = { Free:'fee-free', Paid:'fee-paid', Unknown:'fee-unknown' }[e.feeStatus] || 'fee-unknown';
+  const decisionCls = e.decision.toLowerCase() === 'yes' ? 'decided-yes'
+                    : e.decision.toLowerCase() === 'no'  ? 'decided-no' : '';
+  const yesActive = e.decision.toLowerCase() === 'yes';
+  const noActive  = e.decision.toLowerCase() === 'no';
+  const talkingFmt = e.talking ? e.talking.replace(/^[•\-]\s*/gm, '• ') : '';
+
+  return `
+<div class="card ${decisionCls}" id="card-${e.rowIndex}">
+  <div class="card-header">
+    <div class="card-title">${esc(e.name)}</div>
+    <span class="fee-badge ${feeCls}">${esc(e.feeStatus)}</span>
+  </div>
+
+  <div class="meta">
+    ${e.location ? `<div class="meta-chip">📍 ${esc(e.location)}</div>` : ''}
+    ${e.date     ? `<div class="meta-chip">📅 ${esc(e.date)}</div>` : ''}
+    ${e.time     ? `<div class="meta-chip">🕐 ${esc(e.time)}</div>` : ''}
+    ${e.type     ? `<div class="meta-chip">🏷️ ${esc(e.type)}</div>` : ''}
+    ${e.feeDetails && e.feeDetails !== e.feeStatus ? `<div class="meta-chip">💶 ${esc(e.feeDetails)}</div>` : ''}
+  </div>
+
+  ${e.companies ? `
+  <div>
+    <div class="section-label">Companies</div>
+    <div class="companies-text">${esc(e.companies)}</div>
+  </div>` : ''}
+
+  ${talkingFmt ? `
+  <div>
+    <div class="section-label">Talking Points</div>
+    <div class="talking-points">${esc(talkingFmt)}</div>
+  </div>` : ''}
+
+  <div class="card-actions">
+    <button class="btn btn-yes" ${yesActive ? 'disabled' : ''} onclick="setDecision(${e.rowIndex}, 'Yes', this)">
+      ${yesActive ? '✅ Attending' : '👍 Attend'}
+    </button>
+    <button class="btn btn-no" ${noActive ? 'disabled' : ''} onclick="setDecision(${e.rowIndex}, 'No', this)">
+      ${noActive ? '❌ Skipping' : '👎 Skip'}
+    </button>
+    ${e.url ? `<a class="btn btn-link" href="${esc(e.url)}" target="_blank" rel="noopener" title="Open event page">🔗</a>` : '<button class="btn btn-cal" disabled title="No URL available">🔗</button>'}
+  </div>
+</div>`;
+}
+
+// ── Write decision to Sheet (requires OAuth — user must be signed into Google) ─
+async function setDecision(rowIndex, decision, btn) {
+  // Use gapi with OAuth for writes — falls back to prompt if not signed in
+  btn.disabled = true;
+  try {
+    const range = encodeURIComponent(`${SHEET_TAB}!J${rowIndex}`);
+    // For write we need OAuth — use GAPI if loaded, else open Sheet
+    if (window.writeDecision) {
+      await window.writeDecision(rowIndex, decision);
+    } else {
+      // Fallback: open Sheet in new tab so user can update manually
+      alert(`Please mark "${decision}" in the Sheet for row ${rowIndex}.\n\nFor auto-write, see README for OAuth setup.`);
+      window.open(`https://docs.google.com/spreadsheets/d/${SHEET_ID}`, '_blank');
+    }
+    // Optimistically update local state
+    const ev = allEvents.find(e => e.rowIndex === rowIndex);
+    if (ev) ev.decision = decision;
+    renderCards();
+    renderStats();
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+// ── Filter pills ──────────────────────────────────────────────────────────────
+document.querySelectorAll('.pill').forEach(p => {
+  p.addEventListener('click', () => {
+    document.querySelectorAll('.pill').forEach(x => x.classList.remove('active'));
+    p.classList.add('active');
+    activeFilter = p.dataset.filter;
+    renderCards();
+  });
+});
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+function esc(s) {
+  return String(s)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;');
+}
+
+// ── Auto-load ─────────────────────────────────────────────────────────────────
+loadSheet();
+</script>
+</body>
+</html>

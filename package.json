@@ -1,0 +1,17 @@
+{
+  "name": "savvyspeak-event-bot",
+  "version": "1.0.0",
+  "description": "DACH event discovery bot for SavvySpeak",
+  "main": "bot.js",
+  "scripts": {
+    "start": "node bot.js"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.106.0",
+    "axios": "^1.18.1",
+    "cheerio": "^1.2.0",
+    "dotenv": "^16.6.1",
+    "googleapis": "^144.0.0",
+    "rss-parser": "^3.13.0"
+  }
+}
